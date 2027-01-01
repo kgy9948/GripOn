@@ -8,9 +8,9 @@ namespace ControlNow
 {
     public static class Labs
     {
-        public const string Smooth = "smooth", Gesture = "gesture", ClickRumble = "clickRumble", Wrap = "wrap", FastPoll = "fastPoll";
+        public const string Smooth = "smooth", Gesture = "gesture", ClickRumble = "clickRumble", Wrap = "wrap", FastPoll = "fastPoll", Signals = "signals", StickCheck = "stickCheck";
         /// <summary>시스템을 건드리지 않는 실험 (시스템 튜닝은 SysLabs.All)</summary>
-        public static readonly string[] Plain = { Smooth, Gesture, ClickRumble, Wrap, FastPoll };
+        public static readonly string[] Plain = { Smooth, Gesture, ClickRumble, Wrap, FastPoll, Signals, StickCheck };
         public const string Warning = "실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요.";
         public static bool On(string name) => Kit.GetBool("lab." + name, false);
         public static void Set(string name, bool on) => Kit.Set("lab." + name, on);
@@ -22,7 +22,15 @@ namespace ControlNow
         public static void SetGestureAction(string dir, string a) => Kit.Set("lab.gesture." + dir, a);
     }
 
-    /// <summary>🧪 빠른 입력 읽기: 짧게 정확히 쉬기. 고해상도 대기 타이머(Windows 10 1803+)를 쓰므로 시스템 전체 타이머는 바꾸지 않는다.
+    /// <summary>🧪 진동 신호: 화면을 보지 않아도 알 수 있게 일마다 다른 무늬로 떨림</summary>
+    public static class Signals
+    {
+        public const int Layer = 0, Profile = 1, MacroDone = 2;
+        static readonly (int, ushort)[][] Beats = { new (int, ushort)[] { (40, 16000) }, new (int, ushort)[] { (40, 16000), (70, 0), (40, 16000) }, new (int, ushort)[] { (160, 22000) } };
+        public static void Play(int what) { var e = Engine.Instance; if (Labs.On(Labs.Signals) && e != null && e.Connected > 0 && e.Active && e.Sink.Real | Sim.On) XInput.Pattern(Beats[what]); }
+    }
+
+    /// <summary>입력 읽기 사이에 짧게 정확히 쉬기. 고해상도 대기 타이머(Windows 10 1803+)를 쓰므로 시스템 전체 타이머는 바꾸지 않는다.
     /// 없으면 이 프로세스가 켜 있는 동안만 timeBeginPeriod(1) (끄거나 끝나면 Windows 가 되돌림)</summary>
     public static class FastNap
     {

@@ -15,6 +15,7 @@ namespace ControlNow
         [STAThread]
         static int Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--guard") return Guard.Watch(args);
             Kit.Meta = new AppMeta
             {
                 Name = "GripOn", OldNames = new[] { "ControlNow" }, Repo = "kgy9948/GripOn", Brand = Color.FromArgb(0x51, 0x46, 0xC4), BrandDark = Color.FromArgb(0x92, 0x8C, 0xDA),
@@ -24,7 +25,7 @@ namespace ControlNow
                 NeedsAdmin = false, ExtraThemes = false, Cli = true, TrayArg = "--tray",
             };
             if (Updater.HandleApplyUpdate(args)) return 0;
-            if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
+            if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }, (f, k) => { if (args.Contains("--bottom")) MainForm.ScrollDown(f); }); return 0; }
             if (args.Length >= 2 && args[0] == "--shot-wizard") return FirstRun.DevShots(args);
             if (args.Length >= 1 && args[0] == "--wizard-test") return FirstRun.DevTest();
             if (args.Length > 0 && !args[0].StartsWith("--") || args.Length > 0 && (args[0] == "--help" || args[0] == "-h")) return CliMain(args);
@@ -33,7 +34,9 @@ namespace ControlNow
             int si = Array.IndexOf(args, "--setup");
             if (si >= 0) { StartHidden = false; SetupStep = si + 1 < args.Length && int.TryParse(args[si + 1], out int n) ? Math.Max(0, n - 1) : 0; }
             try { SysLabs.Reconcile(); } catch (Exception ex) { Kit.Log("실험실 확인 실패: " + ex.Message); }
-            Engine.Instance = new Engine(new SendInputSink());
+            Support.Hide = HideTyped;
+            Engine.Instance = new Engine(NewSink());
+            KeepSafe(Engine.Instance);
             Engine.Instance.Start();
             NamuLabs.CmdPipe.Serve("GripOn", q => q.Length == 1 ? Live(q[0]) : null, Kit.Log);
             Kit.RunGui(() => new MainForm());
@@ -42,7 +45,30 @@ namespace ControlNow
             return 0;
         }
 
-        /// <summary>켜져 있는 ControlNow 가 하는 대답 (뒤 스레드)</summary>
+        static Ledger NewSink() => new Ledger(Sim.On ? (ISink)new SimSink() : new SendInputSink()) { Changed = Guard.Write };
+
+        /// <summary>어떻게 끝나든 · 화면이 잠기든 누르던 것이 눌린 채 남지 않게 (강제로 끝난 경우는 지킴이가 맡음)</summary>
+        static void KeepSafe(Engine e)
+        {
+            AppDomain.CurrentDomain.UnhandledException += (s, x) => e.Abandon();
+            AppDomain.CurrentDomain.ProcessExit += (s, x) => e.Abandon();
+            Microsoft.Win32.SystemEvents.SessionSwitch += (s, x) => { if (x.Reason != Microsoft.Win32.SessionSwitchReason.SessionUnlock && x.Reason != Microsoft.Win32.SessionSwitchReason.SessionLogon) e.ReleaseAll(); };
+            Microsoft.Win32.SystemEvents.PowerModeChanged += (s, x) => { if (x.Mode == Microsoft.Win32.PowerModes.Suspend) e.ReleaseAll(); };
+            Microsoft.Win32.SystemEvents.SessionEnding += (s, x) => e.ReleaseAll();
+        }
+
+        /// <summary>버그 리포트에 넣을 설정에서 사용자가 적은 글자 · 매크로를 뺌</summary>
+        internal static string HideTyped(string line)
+        {
+            if (!line.TrimStart('\uFEFF', ' ').StartsWith("{")) return line;
+            var o = MiniJson.Obj(MiniJson.Parse(line)); if (o == null) return line;
+            foreach (var k in o.Keys.ToList())
+                if (k == "macros") o[k] = I18n.F("(매크로 {0}개 — 내용은 뺌)", (MiniJson.Obj(o[k])?.Count ?? 0).ToString()); else if (k == "practice") o.Remove(k);
+                else if (o[k] is string v && v.StartsWith("text:")) o[k] = "text:…";
+            return MiniJson.Write(o);
+        }
+
+        /// <summary>켜져 있는 GripOn 이 하는 대답 (뒤 스레드)</summary>
         static Dictionary<string, object> Live(string what)
         {
             var e = Engine.Instance;
@@ -51,7 +77,8 @@ namespace ControlNow
                 bool on = what == "resume"; if (e.Enabled != on) e.Toggle();
                 return NamuLabs.CmdPipe.Ok("paused", !on, "message", I18n.T(on ? "컨트롤러로 다시 PC 를 조작합니다" : "컨트롤러로 PC 를 조작하지 않습니다"));
             }
-            return what == "status" ? NamuLabs.CmdPipe.Ok("paused", !e.Enabled, "inGame", e.PausedBy.Length > 0, "profile", Engine.ActiveProfile) : null;
+            if (what == "release") { e.ReleaseAll(); return NamuLabs.CmdPipe.Ok("released", true, "message", I18n.T("누르고 있던 것을 모두 뗐습니다")); }
+            return what == "status" ? NamuLabs.CmdPipe.Ok("paused", !e.Enabled, "inGame", e.PausedBy.Length > 0, "profile", Engine.ActiveProfile, "layer", e.LayerNow, "locked", e.Blocked) : null;
         }
         /// <summary>창(또는 알림 영역의 앱)이 켜져 있는지</summary>
         static bool IsOpen()
@@ -89,7 +116,7 @@ namespace ControlNow
                             Cli.Out(I18n.F("컨트롤러 {0}: {1}", i + 1, s.Connected ? I18n.T("연결됨") + " · " + I18n.T("배터리 ") + BatteryText(XInput.Battery(i)) : I18n.T("없음")));
                         }
                         return 0;
-                    case "pause": case "resume": return NamuLabs.CmdPipe.Run("GripOn", argv, Kit.Version, !I18n.En);
+                    case "pause": case "resume": case "release": return NamuLabs.CmdPipe.Run("GripOn", argv, Kit.Version, !I18n.En);
                     case "update": return Updater.Command(a);
                     case "bindings":
                         if (Cli.Json) { var bd = new Dictionary<string, object>(); foreach (var p in Engine.Buttons) bd[p.ToString()] = Engine.Binding(p); Cli.JsonOut(MiniJson.O("ok", true, "buttons", bd, "leftStick", Engine.LeftRole, "rightStick", Engine.RightRole)); return 0; }
@@ -98,13 +125,41 @@ namespace ControlNow
                         return 0;
                     case "bind":
                         if (a.Count < 2 || !Enum.TryParse(a[0], true, out Pad pad) || !Engine.Buttons.Contains(pad)) { Cli.Err("gripon bind <A|B|X|Y|LB|RB|LT|RT|Up|Down|Left|Right|Back|Start|LS|RS|Guide> <" + I18n.T("동작") + ">   " + I18n.T("예: key:ctrl+c · mouse:left · macro:이름 · renow:save · deck:b1 · none")); return 2; }
+                        if (!Actions.Valid(a[1])) return Fail("bad-action", I18n.F("쓸 수 없는 동작입니다: {0}", a[1]), 2);
                         Engine.SetBinding(pad, a[1]); Cli.Out($"{pad} → {Actions.Describe(a[1])}"); return 0;
                     case "run":
                         if (a.Count == 0) { Cli.Err("gripon run <" + I18n.T("동작") + ">"); return 2; }
-                        System.Threading.Thread.Sleep(300);
-                        Actions.Press(a[0], new SendInputSink(), null); Actions.Release(a[0], new SendInputSink());
-                        System.Threading.Thread.Sleep(1500);   // 매크로 · 연동이 끝날 시간
+                        return RunOnce(a[0]);
+                    case "layers":
+                    {
+                        string lp = a.Count > 0 ? a[0] : ""; if (lp.Length > 0 && !Engine.Profiles.Contains(lp)) return Fail("no-profile", I18n.F("'{0}' 프로필이 없습니다.", lp), 2);
+                        var ls = Plan.Read(lp).Layers;
+                        if (Cli.Json) { Cli.JsonOut(MiniJson.O("ok", true, "layers", ls.Select(y => (object)MiniJson.O("name", y.Name, "when", y.When, "leftStick", y.Left, "rightStick", y.Right, "buttons", y.Bind.ToDictionary(b => b.Key.ToString(), b => (object)b.Value))).ToList())); return 0; }
+                        if (ls.Count == 0) Cli.Out(I18n.T("쓰는 층이 없습니다 (상황 층 탭에서 만듦)"));
+                        foreach (var y in ls) { Cli.Out("[" + y.Name + "]  " + Lay.WhenText(y.When)); foreach (var b in y.Bind) Cli.Out($"  {b.Key,-6} {b.Value,-28} {Actions.Describe(b.Value)}"); }
                         return 0;
+                    }
+                    case "export":
+                    {
+                        bool typing = Cli.Flag(a, "--typing"); string ep = a.Count > 1 ? a[0] : "", ef = a.Count > 0 ? a[a.Count - 1] : "";
+                        if (a.Count == 0 || a.Count > 2) { Cli.Err("gripon export [" + I18n.T("프로필") + "] <" + I18n.T("파일") + ".gripon> [--typing]"); return 2; }
+                        if (ep.Length > 0 && !Engine.Profiles.Contains(ep)) return Fail("no-profile", I18n.F("'{0}' 프로필이 없습니다.", ep), 2);
+                        System.IO.File.WriteAllText(ef, LayoutFile.Export(ep, typing), new System.Text.UTF8Encoding(false));
+                        if (Cli.Json) Cli.JsonOut(MiniJson.O("ok", true, "file", ef)); else Cli.Out(I18n.F("배치를 저장했습니다: {0}", ef)); return 0;
+                    }
+                    case "import":
+                    {
+                        bool typing = Cli.Flag(a, "--typing"), check = Cli.Flag(a, "--check"); if (a.Count != 1) { Cli.Err("gripon import <" + I18n.T("파일") + ".gripon> [--check] [--typing]"); return 2; }
+                        var lf = LayoutFile.Load(a[0]); string made = check ? "" : lf.Apply(typing);
+                        if (Cli.Json) Cli.JsonOut(MiniJson.O("ok", true, "profile", made, "dropped", lf.Dropped.Select(x => (object)x).ToList(), "typing", lf.Typed.Select(x => (object)x).ToList(), "typingTaken", typing && !check));
+                        else
+                        {
+                            Cli.Out(check ? I18n.F("'{0}' 배치 · 버튼 {1}개 · 층 {2}개", lf.Name, lf.Bind.Count, lf.Layers.Count) : I18n.F("'{0}' 프로필로 가져왔습니다.", made));
+                            if (lf.Dropped.Count > 0) Cli.Out(I18n.T("가져오지 않은 것") + ":\n  " + string.Join("\n  ", lf.Dropped));
+                            if (lf.Typed.Count > 0) Cli.Out(I18n.T(typing ? "글자를 치는 동작" : "글자를 치는 동작 (읽어 보고 --typing 을 붙이면 함께 가져옴)") + ":\n  " + string.Join("\n", lf.Typed).Replace("\n", "\n  "));
+                        }
+                        return 0;
+                    }
                     case "profiles":
                         if (Cli.Json) { Cli.JsonOut(MiniJson.O("ok", true, "count", (double)Engine.Profiles.Count, "names", Engine.Profiles.Select(n => (object)n).ToList())); return 0; }
                         if (Engine.Profiles.Count == 0) { Cli.Out(I18n.T("앱별 프로필이 없습니다 (버튼 탭에서 만듦)")); return 0; }
@@ -138,6 +193,23 @@ namespace ControlNow
         }
 
         public static string BatteryText(int b) => b < 0 ? I18n.T("유선 · 모름") : new[] { I18n.T("비었음"), I18n.T("낮음"), I18n.T("보통"), I18n.T("가득") }[Math.Max(0, Math.Min(3, b))];
+
+        /// <summary>동작을 지금 한 번 (명령줄). 매크로는 끝날 때까지 기다리고, 어떻게 끝나든 누른 것을 뗌</summary>
+        static int RunOnce(string act)
+        {
+            Actions.Split(act, out var t, out var v);
+            if (!Actions.Valid(act) || t == "macro" && !Macros.All.ContainsKey(v)) return Fail("bad-action", I18n.F("쓸 수 없는 동작입니다: {0}", act), 2);
+            if (t == "control") return Fail("needs-app", "이 동작은 컨트롤러 버튼으로만 됩니다. 멈추기 · 다시 하기는 pause · resume 을 쓰세요.", 2);
+            var sink = NewSink();
+            try
+            {
+                System.Threading.Thread.Sleep(300);
+                if (t == "macro") { Guard.Write(new int[0]); Guard.Ensure(); Macros.Run(v, sink, true); }
+                else { Actions.Press(act, sink, null); Actions.Release(act, sink); if (t != "mouse" && t != "key" && t != "text" && t != "media") System.Threading.Thread.Sleep(1500); }   // 연동 · 밝기가 끝날 시간
+            }
+            finally { sink.ReleaseAll(); }
+            return 0;
+        }
 
         /// <summary>컨트롤러 없이 엔진 시험: 정해 둔 상태를 넣고 나온 입력(기록)을 확인. 실제로 누르지 않음 · 설정을 바꾸지 않음(기본 배치 기준)</summary>
         static int SelfTest()
@@ -230,6 +302,7 @@ namespace ControlNow
             swn.Restart(); for (int i = 0; i < 20; i++) System.Threading.Thread.Sleep(8);
             double slow = swn.Elapsed.TotalMilliseconds / 20;
             Check(nap < 6.5, $"fast input poll waits {nap:0.0} ms per read (normal {slow:0.0} ms)");
+            ok &= SelfTests.Run(Check);
             Cli.Out(ok ? "ALL PASS" : "SOME FAILED");
             return ok ? 0 : 1;
         }
@@ -241,11 +314,15 @@ namespace ControlNow
             Cli.Out("  status                         " + I18n.T("연결된 컨트롤러 · 배터리"));
             Cli.Out("  pause / resume            " + I18n.T("컨트롤러로 PC 조작 멈추기 · 다시 하기"));
             Cli.Out("  update [--check]          " + I18n.T("새 버전 확인 · 설치"));
+            Cli.Out("  release                   " + I18n.T("누르고 있는 것을 모두 떼고 매크로 멈추기"));
             Cli.Out("  bindings                       " + I18n.T("버튼 배치"));
             Cli.Out("  bind <" + I18n.T("버튼") + "> <" + I18n.T("동작") + ">          " + I18n.T("예: bind Y key:ctrl+z · bind X macro:인사 · bind RB renow:save"));
             Cli.Out("  run <" + I18n.T("동작") + ">                   " + I18n.T("동작을 지금 한 번 (예: run media:mute)"));
             Cli.Out("  macros                         " + I18n.T("매크로 목록"));
             Cli.Out("  profiles                       " + I18n.T("앱별 프로필 (기본 배치와 다른 버튼만)"));
+            Cli.Out("  layers [" + I18n.T("프로필") + "]                " + I18n.T("상황 층"));
+            Cli.Out("  export [" + I18n.T("프로필") + "] <" + I18n.T("파일") + ">         " + I18n.T("배치를 파일로 (--typing: 매크로 · 글자 입력도)"));
+            Cli.Out("  import <" + I18n.T("파일") + "> [--check]      " + I18n.T("배치 파일을 새 프로필로 (--check: 내용만 보기)"));
             Cli.Out("  labs [restore]                 " + I18n.T("실험 기능 상태 · restore 는 모두 끄고 바꾼 Windows 설정을 원래대로"));
         }
     }

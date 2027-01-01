@@ -38,8 +38,12 @@ namespace ControlNow
         [DllImport("xinput1_4.dll", EntryPoint = "XInputGetBatteryInformation")] static extern int GetBattery(int i, byte devType, out BATTERY b);
         static bool _noEx;
 
+        /// <summary>지금 쓰고 있는 컨트롤러 자리 (진동을 이쪽으로)</summary>
+        public static volatile int Slot;
+
         public static PadState Read(int slot)
         {
+            if (Sim.On) return Sim.Read(slot);
             STATE s; int r;
             if (!_noEx) { try { r = GetStateEx(slot, out s); } catch (EntryPointNotFoundException) { _noEx = true; r = GetState(slot, out s); } }
             else r = GetState(slot, out s);
@@ -56,37 +60,56 @@ namespace ControlNow
 
         public static int Battery(int slot)
         {
+            if (Sim.On) return -1;
             try { if (GetBattery(slot, 0, out var b) == 0 && b.BatteryType >= 2 && b.BatteryType <= 3) return b.BatteryLevel; } catch { }
             return -1;
         }
 
+        static readonly object RumbleLock = new object(); static volatile bool _shaking;
         /// <summary>짧은 진동 (켜기 · 끄기 알림)</summary>
-        public static void Rumble(int slot, int ms, ushort strength = 30000)
+        public static void Rumble(int ms, ushort strength = 30000) => Pattern((ms, strength));
+        /// <summary>진동 무늬: (ms, 세기) 를 차례로. 세기 0 = 쉼. 앞의 것이 아직 떨리고 있으면 하지 않음</summary>
+        public static void Pattern(params (int ms, ushort strength)[] beats)
         {
-            new Thread(() =>
+            if (_shaking) return; _shaking = true; int slot = Slot;
+            ThreadPool.QueueUserWorkItem(_ =>
             {
-                try { var v = new VIBRATION { wLeftMotorSpeed = strength, wRightMotorSpeed = strength }; SetState(slot, ref v); Thread.Sleep(ms); v = default; SetState(slot, ref v); } catch { }
-            }) { IsBackground = true }.Start();
+                try
+                {
+                    foreach (var (ms, strength) in beats)
+                    {
+                        if (Sim.On) Sim.Write($"rumble {ms} {strength}"); else { var v = new VIBRATION { wLeftMotorSpeed = strength, wRightMotorSpeed = strength }; lock (RumbleLock) SetState(slot, ref v); }
+                        Thread.Sleep(Math.Min(1000, ms));
+                    }
+                }
+                catch { }
+                finally { try { if (!Sim.On) { var v = new VIBRATION(); lock (RumbleLock) SetState(slot, ref v); } } catch { } _shaking = false; }
+            });
         }
+        /// <summary>끝낼 때: 떨리는 채로 남지 않게</summary>
+        public static void StopRumble() { if (!_shaking || Sim.On) return; try { var v = new VIBRATION(); lock (RumbleLock) SetState(Slot, ref v); } catch { } }
     }
 
     /// <summary>입력 내보내기. 시험(selftest) 때는 Record 로 바꿔 실제로 누르지 않고 기록만 한다</summary>
     public interface ISink
     {
         void MouseMove(int dx, int dy);
-        void MouseButton(string b, bool down);
+        /// <summary>false = 보내지 못함 (잠금 화면 · 권한이 더 높은 창이 앞)</summary>
+        bool MouseButton(string b, bool down);
         void Wheel(int dy, int dx);
-        void Key(ushort vk, bool down);
+        bool Key(ushort vk, bool down);
         void Text(string s);
     }
 
     public sealed class RecordSink : ISink
     {
         public readonly List<string> Log = new List<string>();
+        /// <summary>시험: 아무것도 보낼 수 없는 화면 흉내</summary>
+        public bool Blocked;
         public void MouseMove(int dx, int dy) { if (dx != 0 || dy != 0) Log.Add($"move {dx},{dy}"); }
-        public void MouseButton(string b, bool down) => Log.Add($"mouse {b} {(down ? "down" : "up")}");
+        public bool MouseButton(string b, bool down) { if (Blocked) return false; Log.Add($"mouse {b} {(down ? "down" : "up")}"); return true; }
         public void Wheel(int dy, int dx) => Log.Add($"wheel {dy},{dx}");
-        public void Key(ushort vk, bool down) => Log.Add($"key {vk} {(down ? "down" : "up")}");
+        public bool Key(ushort vk, bool down) { if (Blocked) return false; Log.Add($"key {vk} {(down ? "down" : "up")}"); return true; }
         public void Text(string s) => Log.Add("text " + s);
     }
 
@@ -98,27 +121,31 @@ namespace ControlNow
         [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public U u; }
         [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] i, int size);
         [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
-        static void Send(params INPUT[] i) => SendInput((uint)i.Length, i, Marshal.SizeOf<INPUT>());
+        static bool Send(params INPUT[] i) => SendInput((uint)i.Length, i, Marshal.SizeOf<INPUT>()) == i.Length;
+        /// <summary>뗄 때: 권한이 더 높은 창이 앞이면 Windows 가 말없이 버리므로 아직 못 뗀 것으로 봄</summary>
+        static bool Sent(bool ok, bool down) => ok && (down || !Desk.FrontIsHigher());
         static INPUT M(uint flags, int dx = 0, int dy = 0, int data = 0) => new INPUT { type = 0, u = new U { mi = new MOUSEINPUT { dx = dx, dy = dy, mouseData = data, dwFlags = flags } } };
 
         public void MouseMove(int dx, int dy) { if (dx != 0 || dy != 0) Send(M(0x1, dx, dy)); }
-        public void MouseButton(string b, bool down)
+        public bool MouseButton(string b, bool down)
         {
+            bool ok = true;
             switch (b)
             {
-                case "left": Send(M(down ? 0x2u : 0x4u)); break;
-                case "right": Send(M(down ? 0x8u : 0x10u)); break;
-                case "middle": Send(M(down ? 0x20u : 0x40u)); break;
-                case "back": Send(M(down ? 0x80u : 0x100u, data: 1)); break;     // XBUTTON1
-                case "forward": Send(M(down ? 0x80u : 0x100u, data: 2)); break;  // XBUTTON2
+                case "left": ok = Send(M(down ? 0x2u : 0x4u)); break;
+                case "right": ok = Send(M(down ? 0x8u : 0x10u)); break;
+                case "middle": ok = Send(M(down ? 0x20u : 0x40u)); break;
+                case "back": ok = Send(M(down ? 0x80u : 0x100u, data: 1)); break;     // XBUTTON1
+                case "forward": ok = Send(M(down ? 0x80u : 0x100u, data: 2)); break;  // XBUTTON2
             }
+            return Sent(ok, down);
         }
         public void Wheel(int dy, int dx) { if (dy != 0) Send(M(0x800, data: dy)); if (dx != 0) Send(M(0x1000, data: dx)); }
         static readonly HashSet<ushort> Extended = new HashSet<ushort> { 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B, 0x5C, 0x5D, 0xA3, 0xA5, 0x6F, 0x90, 0x2C };
-        public void Key(ushort vk, bool down)
+        public bool Key(ushort vk, bool down)
         {
             uint flags = (down ? 0u : 2u) | (Extended.Contains(vk) ? 1u : 0u);
-            Send(new INPUT { type = 1, u = new U { ki = new KEYBDINPUT { wVk = vk, wScan = (ushort)MapVirtualKey(vk, 0), dwFlags = flags } } });
+            return Sent(Send(new INPUT { type = 1, u = new U { ki = new KEYBDINPUT { wVk = vk, wScan = (ushort)MapVirtualKey(vk, 0), dwFlags = flags } } }), down);
         }
         public void Text(string s)
         {
@@ -154,8 +181,18 @@ namespace ControlNow
             if (Map.TryGetValue(name, out var v)) return v;
             if (name.Length == 1) { char c = char.ToUpperInvariant(name[0]); if (c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') return c; }
             if (name.Length >= 2 && (name[0] == 'f' || name[0] == 'F') && int.TryParse(name.Substring(1), out int f) && f >= 1 && f <= 24) return (ushort)(0x6F + f);
-            if (name.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && ushort.TryParse(name.Substring(2), System.Globalization.NumberStyles.HexNumber, null, out var hx)) return hx;
+            if (name.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && ushort.TryParse(name.Substring(2), System.Globalization.NumberStyles.HexNumber, null, out var hx) && hx < 0xFF) return hx;
             return 0;
+        }
+
+        static Dictionary<ushort, string> _names;
+        /// <summary>가상 키 → 이름 (Vk 로 다시 읽을 수 있는 이름)</summary>
+        public static string Name(ushort vk)
+        {
+            if (_names == null) { var d = new Dictionary<ushort, string>(); foreach (var k in Map) if (!d.ContainsKey(k.Value)) d[k.Value] = k.Key; _names = d; }
+            if (_names.TryGetValue(vk, out var n)) return n;
+            if (vk >= 'A' && vk <= 'Z' || vk >= '0' && vk <= '9') return char.ToLowerInvariant((char)vk).ToString();
+            return vk >= 0x70 && vk <= 0x87 ? "f" + (vk - 0x6F) : "0x" + vk.ToString("x2");
         }
 
         /// <summary>"ctrl+c" → [ctrl, c]. 모르는 이름이 있으면 null</summary>

@@ -304,3 +304,150 @@ Now 시리즈 앱과 이어 씁니다. 없어도 GripOn 은 그대로 동작하�
 컨트롤러로 PC 를 조작하지 않습니다	The controller no longer controls the PC
 컨트롤러로 PC 조작 멈추기 · 다시 하기	stop or resume controlling the PC with the controller
 새 버전 확인 · 설치	check for and install a new version
+# 1.8.0 상황 층 · 연타 · 배치 파일 · 되감기 · 연습 · 스틱 재기
+상황 층	Layers
+버튼 하나를 누르고 있는 동안, 또는 글자를 입력하거나 전체 화면일 때 다른 배치를 씁니다. 층에서 정하지 않은 버튼은 아래 배치 그대로입니다.	Use a different layout while you hold one button, while you type, or in full screen. Buttons a layer does not set keep the layout underneath.
+이 프로필만 층을 따로 씀	Give this profile its own layers
+'{0}' 프로필의 층을 지우고 기본 배치의 층을 쓸까요?	Delete the layers of the '{0}' profile and use those of the default layout?
+층	Layers
+끄면 기본 배치의 층을 같이 씁니다.	When off, it shares the layers of the default layout.
+그대로	Unchanged
+편집	Edit
+영상	Video
+짧게 눌렀다 떼면 그 버튼의 원래 동작을 합니다.	A short press still does the button's own action.
+글자 커서를 스스로 그리는 앱(크롬 등)에서는 알아채지 못합니다.	Not noticed in apps that draw their own text cursor, such as Chrome.
+게임 중 자동 멈춤이 먼저입니다. 영상 · 브라우저 전체 화면에 쓰세요.	Auto-pause during games comes first. Use this for full-screen video or browsers.
+켜질 때	Turns on
+이름	Name
+빼기	Remove
+버튼 넣기	Add button
+버튼 더하기	Add a button
+연타 · 눌러 두기	Rapid fire · press to hold
+연타: 누르는 동안 빠르게 되풀이합니다 (클릭 · 키 · 볼륨). 눌러 두기: 한 번 누르면 눌린 채로, 한 번 더 누르면 뗍니다 (클릭 · 키 · 정밀 모드).	Rapid fire repeats quickly while you hold the button (clicks, keys, volume). Press to hold keeps it down after one press and lets go on the next (clicks, keys, precision mode).
+연타	Rapid fire
+눌러 두기	Press to hold
+보통으로	Back to normal
+이 버튼의 동작에는 쓸 수 없어 보통으로 누릅니다	Not possible with this button's action, so it is pressed normally
+넣기	Add
+{0}번	{0}×
+연타 빠르기 (1초에)	Rapid fire per second
+배치 파일	Layout file
+버튼 · 층을 파일(.gripon) 하나로 저장해 다른 PC 로 옮기거나 나눕니다. 가져온 것은 새 프로필이 되고, 지금 배치는 바뀌지 않습니다.	Save buttons and layers in one file (.gripon) to move to another PC or share. An imported file becomes a new profile; your current layout does not change.
+파일로 저장	Save to file
+파일 가져오기	Import file
+배치를 파일로	Save layout to file
+프로그램 실행과 TapDeck 버튼은 넣지 않습니다.	Program launches and TapDeck buttons are not included.
+이 배치에는 글자를 치는 동작이나 매크로가 있습니다. 비밀번호나 주소가 들어 있다면 넣지 마세요.	This layout has macros or actions that type text. Leave them out if they contain a password or an address.
+매크로 · 글자 입력도 넣기	Include macros and typed text
+배치를 저장했습니다: {0}	Layout saved: {0}
+'{0}' 프로필로 가져왔습니다.	Imported as the profile '{0}'.
+'{0}' 배치 · 버튼 {1}개 · 층 {2}개	Layout '{0}' · {1} buttons · {2} layers
+이 프로그램이 앞에 있을 때 쓰입니다: {0}	Used while one of these programs is in front: {0}
+안전을 위해 가져오지 않는 것 (프로그램 실행 · TapDeck 버튼 · 알 수 없는 동작)	Left out for safety (program launches, TapDeck buttons, unknown actions)
+배치 가져오기	Import layout
+이 파일에는 키보드로 글자를 치는 동작이 있습니다. 내용을 읽어 보고, 믿을 수 있을 때만 켜세요.	This file contains actions that type on your keyboard. Read them and turn this on only if you trust them.
+글자 입력 · 매크로도 가져오기	Also import typed text and macros
+가져오기	Import
+입력 되감기	Input rewind
+방금 컨트롤러로 한 조작을 거꾸로 불러와 매크로로 만듭니다. 미리 녹화를 켜 둘 필요가 없습니다.	Brings back what you just did with the controller and turns it into a macro. No need to start recording first.
+방금 한 조작	What you just did
+최근 60초 기억하기	Remember the last 60 seconds
+GripOn 이 보낸 입력만, 메모리에만 적습니다. 파일로 남기지 않고, 실제 키보드 · 마우스는 보지 않으며, 이 창이 앞에 있는 동안은 적지 않습니다.	Only input sent by GripOn, and only in memory. Nothing is written to a file, your real keyboard and mouse are not watched, and nothing is remembered while this window is in front.
+아직 기억한 것이 없습니다. 컨트롤러로 조작한 뒤 이 창을 다시 여세요.	Nothing remembered yet. Use the controller, then open this window again.
+{0}초 전	{0} s ago
+새로 고침	Refresh
+기억 지우기	Forget
+매크로로 만들기	Make a macro
+{0}초	{0} s
+이 동안에는 보낸 입력이 없습니다.	No input was sent in this time.
+{0}줄	{0} lines
+최근	Last
+기다린 시간도 그대로	Keep the real pauses
+커서 움직임도 넣기	Include cursor movement
+넣을 것	Include
+커서는 있던 곳에서 움직인 만큼만 되풀이해, 처음 자리가 다르면 다른 곳에 닿습니다.	The cursor repeats the same distance from where it is, so it ends up elsewhere if it starts elsewhere.
+매크로로 저장	Save as macro
+'{0}' 매크로를 만들었습니다. '버튼' 탭에서 '매크로'로 고르면 됩니다.	Macro '{0}' created. Choose it under 'Macro' on the Buttons tab.
+버튼으로 다시 하기	Repeat with a button
+버튼에 'GripOn › 방금 한 조작 다시 하기'를 걸면, 2초 넘게 쉬기 전까지 이어서 한 키 · 클릭 · 스크롤을 한 번 더 합니다 (최대 20초). 하는 중에 또 누르면 멈춥니다.	Set a button to 'GripOn › Repeat what I just did' to do the keys, clicks and scrolling since your last pause of 2 seconds once more (up to 20 s). Press it again to stop.
+배치 연습	Layout practice
+지금 배치를 문제로 냅니다. 동작 이름이 나오면 그 동작이 걸린 버튼을 누르세요. 연습하는 동안은 PC 가 조작되지 않습니다.	Quizzes you on your current layout. When an action appears, press the button it is on. The PC is not controlled while you practise.
+연습	Practice
+답: {0}	Answer: {0}
+어느 버튼일까요?	Which button is it?
+맞았습니다 · {0}초	Correct · {0} s
+{0} 은(는) 아닙니다	Not {0}
+버튼은 맞습니다. 조금 더 길게 누르세요	Right button. Hold it a little longer
+버튼은 맞습니다. 짧게 누르세요	Right button. Press it briefly
+그만하기	Stop
+컨트롤러로는 Back + Start 를 함께 누르면 끝납니다.	On the controller, press Back + Start together to stop.
+지난 결과	Last result
+끝! {0}개 중 {1}개를 한 번에 맞혔고, 평균 {2}초 걸렸습니다.	Done! {1} of {0} right at the first try, {2} s on average.
+한 번 더	Once more
+연습 시작	Start practice
+연습할 동작이 두 개 이상 있어야 합니다.	At least two actions are needed to practise.
+기록 지우기	Clear results
+{0}문제 · 1분이면 됩니다	{0} questions · about a minute
+컨트롤러를 연결하면 시작할 수 있습니다.	Connect a controller to start.
+더 연습할 것	Practise these more
+틀리거나 오래 걸린 동작은 다음 연습에서 더 자주 나옵니다.	Actions you missed or took long to find come up more often next time.
+{0}번 중 {1}번 틀림 · {2}초	missed {1} of {0} · {2} s
+스틱 재기	Stick check
+손을 뗀 스틱이 얼마나 쏠리고 떨리는지, 끝까지 밀리는지 10초 동안 재서 데드존을 권합니다. 재는 동안 커서는 움직이지 않습니다.	Measures for 10 seconds how far a released stick drifts and shakes and whether it reaches the edge, then suggests a dead zone. The cursor does not move meanwhile.
+{0}: 쏠림 {1}% · 손 뗀 채 가장 멀리 {2}%	{0}: drift {1}% · farthest when released {2}%
+모든 방향 끝까지 감	reaches the edge in every direction
+가장 덜 가는 방향 {0}%	weakest direction {0}%
+데드존을 {0}% 로	Set dead zone to {0}%
+지금 {0}%	Now {0}%
+스틱에서 손을 떼고 기다리세요	Let go of the sticks and wait
+두 스틱을 끝까지 민 채 천천히 두 바퀴 돌리세요	Push both sticks to the edge and turn them slowly twice
+{0}초 남음	{0} s left
+재는 동안 스틱이 움직였습니다. 손을 떼고 다시 해 주세요.	A stick moved during the measurement. Let go and try again.
+재기 시작	Start
+(누르는 중)	(held)
+꾹	hold
+층 {0}	Layer {0}
+쓰지 않음	Not used
+글자를 입력하는 중	While typing text
+전체 화면 창이 앞에 있을 때	While a full-screen window is in front
+{0} 을(를) 누르는 동안	While holding {0}
+내 배치	My layout
+파일을 찾지 못했습니다.	File not found.
+배치 파일이라기에는 너무 큽니다.	Too large to be a layout file.
+GripOn 배치 파일이 아닙니다.	This is not a GripOn layout file.
+더 새로운 GripOn 에서 만든 파일입니다. GripOn 을 업데이트한 뒤 다시 해 주세요.	This file was made by a newer GripOn. Update GripOn and try again.
+매크로 '{0}'	Macro '{0}'
+꾹 누르기	Long press
+가져온 배치	Imported layout
+되감기	Rewind
+배치 보기	Show layout
+누르고 있는 것 모두 떼기	Release everything held
+층: {0}	layer: {0}
+눌러 둠: {0}	held: {0}
+지금 배치	Current layout
+화면 위에 띄워 보기	Show on screen
+알 수 없는 키	Unknown key
+버튼 한 번에 여러 입력을. 한 줄에 하나: key ctrl+c · down shift · up shift · text 글자 · wait 200 · click left · move 100 0 · wheel -120. 반복은 key right x5, 끌기는 press left · release left. 누른 것은 매크로가 끝나면 모두 뗍니다.	Several inputs with one button. One per line: key ctrl+c · down shift · up shift · text words · wait 200 · click left · move 100 0 · wheel -120. Repeat with key right x5, drag with press left · release left. Anything still held is released when the macro ends.
+컨트롤러를 약 4 ms 마다 읽어(기본은 약 8 ms) 누른 뒤 반응까지의 지연을 줄입니다. 이 앱 안의 고해상도 타이머만 쓰고 시스템 전체 타이머는 바꾸지 않지만, CPU · 배터리를 조금 더 씁니다.	Reads the controller about every 4 ms (normally about 8 ms) for less delay after a press. Uses only a high-resolution timer inside this app and does not change the system timer, but takes a little more CPU and battery.
+진동 신호	Vibration signals
+화면을 보지 않아도 알 수 있게 짧게 떨립니다: 층이 켜지면 한 번, 앱별 프로필이 바뀌면 두 번, 매크로가 끝나면 길게. 컨트롤러마다 세기가 달라 못 느낄 수 있습니다.	Short vibrations so you know without looking: once when a layer turns on, twice when the app profile changes, long when a macro ends. Strength differs by controller, so you may not feel it.
+'스틱 · 트리거'에서 스틱의 쏠림과 떨림을 재고 알맞은 데드존을 권합니다. 연결 방식에 따라 작은 떨림은 보이지 않을 수 있습니다.	Adds a check to 'Sticks · triggers' that measures drift and shake and suggests a dead zone. Small shakes may not show, depending on how the controller is connected.
+(매크로 {0}개 — 내용은 뺌)	({0} macros, contents left out)
+누르고 있던 것을 모두 뗐습니다	Everything that was held has been released
+쓸 수 없는 동작입니다: {0}	This action cannot be used: {0}
+'{0}' 프로필이 없습니다.	There is no profile '{0}'.
+쓰는 층이 없습니다 (상황 층 탭에서 만듦)	No layers in use (create them on the Layers tab)
+프로필	profile
+파일	file
+가져오지 않은 것	Left out
+글자를 치는 동작	Actions that type text
+글자를 치는 동작 (읽어 보고 --typing 을 붙이면 함께 가져옴)	Actions that type text (read them; add --typing to import them too)
+이 동작은 컨트롤러 버튼으로만 됩니다. 멈추기 · 다시 하기는 pause · resume 을 쓰세요.	This action works only from a controller button. Use pause and resume to stop and continue.
+누르고 있는 것을 모두 떼고 매크로 멈추기	Release everything held and stop the macro
+배치를 파일로 (--typing: 매크로 · 글자 입력도)	Layout to a file (--typing: macros and typed text too)
+배치 파일을 새 프로필로 (--check: 내용만 보기)	Layout file to a new profile (--check: only look)
+방금 한 조작 다시 하기	Repeat what I just did
+배치 보기 (누르는 동안)	Show layout (while held)
+모두 떼고 매크로 멈춤	Release everything and stop the macro
+복사해서 붙여넣기	Copy and paste
+인사	Greeting

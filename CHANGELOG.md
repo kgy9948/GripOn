@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.8.0 (2027-01-02) — 입력 되감기, 상황 층, 눌린 채 남지 않게 · Input rewind, layers, nothing left held
+- **눌린 채 남지 않습니다**: 컨트롤러가 끊기거나, 화면이 잠기거나, 게임이 앞에 오거나, GripOn 이 강제로 끝나도 누르고 있던 버튼 · 키를 모두 뗍니다. 스틱으로 누르던 방향키가 연결이 끊긴 뒤 눌린 채 남던 것, GripOn 을 끝낼 때 누르던 것이 남던 것, `down` 만 있는 매크로가 키를 계속 누르던 것을 고쳤습니다
+- **입력 되감기** (새 탭): 방금 컨트롤러로 한 조작을 최근 60초 안에서 골라 매크로로 만듭니다. 녹화를 미리 켤 필요가 없습니다. 버튼에 '방금 한 조작 다시 하기'도 걸 수 있습니다. GripOn 이 보낸 입력만 메모리에 적고 파일로 남기지 않습니다
+- **상황 층** (새 탭): 버튼 하나를 누르고 있는 동안, 글자를 입력하는 중에, 또는 전체 화면일 때 다른 배치를 씁니다. 스틱 역할도 바꿀 수 있고, 프로필마다 따로 둘 수 있습니다
+- **배치 연습** (새 탭): 동작 이름을 보고 버튼을 맞힙니다. 틀리거나 오래 걸린 것이 더 자주 나옵니다
+- **연타 · 눌러 두기**, **배치 보기**(누르는 동안 지금 배치를 화면 위에), **모두 떼고 매크로 멈춤** 동작
+- **배치 파일**: 배치를 파일로 저장하고 새 프로필로 가져옵니다. 프로그램 실행은 가져오지 않고, 글자를 치는 동작은 내용을 보고 허락할 때만 가져옵니다
+- 누른 뒤 반응까지 걸리는 시간이 평균 3분의 1쯤 줄었습니다 (모의 컨트롤러로 잰 값). 쉬고 있을 때는 CPU 를 덜 씁니다
+- 매크로: `key right x5`, `press left` · `release left`(끌기), 가로 휠. GripOn 을 끄거나 게임이 앞에 오면 하던 매크로도 멈춥니다
+- 프로필에서 기본 배치의 꾹 누르기를 끌 수 있습니다. 진동은 지금 쓰는 컨트롤러로 갑니다
+- 안전: 업데이트는 릴리스에 적힌 SHA-256 과 같을 때만 설치합니다. 관리자 권한으로 켜도 버튼으로 연 프로그램에는 관리자 권한을 주지 않습니다. 설정 파일에 이상한 값이 있어도 버튼이 눌린 채로 되지 않습니다. 버그 리포트에 매크로와 입력할 글자를 넣지 않습니다
+- 명령줄: `release` · `layers` · `export` · `import`. `run` 은 매크로가 끝날 때까지 기다립니다
+- 실험실: 진동 신호, 스틱 재기
+
+---
+- **Nothing stays held**: if the controller disconnects, the screen locks, a game comes to the front or GripOn is ended by force, every button and key it was holding is released. Fixed: arrow keys held by a stick stayed down after a disconnect, held input stayed down when GripOn closed, and macros with only `down` kept the key pressed
+- **Input rewind** (new tab): pick from the last 60 seconds of what you did with the controller and turn it into a macro, without starting a recording first. You can also set a button to "Repeat what I just did". Only input sent by GripOn is kept, in memory, never in a file
+- **Layers** (new tab): a different layout while you hold one button, while you type, or in full screen. Layers can change stick roles too, and each profile can have its own
+- **Layout practice** (new tab): see an action, press its button. What you miss or find slowly comes up more often
+- **Rapid fire and press to hold**, **Show layout** (your current layout on screen while held) and **Release everything and stop the macro**
+- **Layout files**: save a layout to a file and import it as a new profile. Program launches are never imported, and actions that type only if you allow them after reading them
+- The time from a press to the response is about a third shorter on average (measured with a simulated controller), and GripOn uses less CPU at rest
+- Macros: `key right x5`, `press left` and `release left` for drags, horizontal wheel. Turning GripOn off or a game in front also stops a running macro
+- A profile can now switch off a long press of the default layout. Vibration goes to the controller in use
+- Safety: updates are installed only if they match the SHA-256 in the release. Programs opened by a button do not get administrator rights even if GripOn has them. Odd values in the settings file can no longer leave a button pressed. Bug reports leave out macros and text to type
+- Command line: `release`, `layers`, `export`, `import`. `run` waits until the macro ends
+- Labs: vibration signals, stick check
+
 ## 1.7.1 (2026-12-25) — 창 크기와 업데이트 고침 · Window size and update fixes
 - GripOn 창을 최소화하거나 최대화했다가 되돌릴 때마다 높이가 늘어나던 문제를 고쳤습니다
 - 앱 안에서 업데이트하면 지금 쓰는 GripOn 이 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다

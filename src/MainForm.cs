@@ -6,10 +6,11 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 using NowKit;
 using NowKit.UI;
+using Keys_ = ControlNow.Keys;
 
 namespace ControlNow
 {
-    public sealed class MainForm : KitForm
+    public sealed partial class MainForm : KitForm
     {
         public static MainForm Current;
         static NotifyIcon _tray;
@@ -22,18 +23,22 @@ namespace ControlNow
             AddPage("home", "상태", "\uE9D9", BuildHome);
             AddPage("buttons", "버튼", "\uE7FC", BuildButtons);
             AddPage("sticks", "스틱 · 트리거", "\uE7C2", BuildSticks);
+            AddPage("layers", "상황 층", "\uE81E", BuildLayers);
             AddPage("macros", "매크로", "\uE7C8", BuildMacros);
+            AddPage("rewind", "되감기", "\uE81C", BuildRewind);
+            AddPage("practice", "연습", "\uE7BE", BuildPractice);
             AddPage("link", "연동", "\uE71B", BuildLink);
             AddPage("labs", "실험실", "\uE9CA", BuildLabs);
             AddSettingsPage();
             ExtraSettings = BuildExtraSettings;
             EnsureTray();
             WatchForeground();
-            if (Engine.Instance != null) Engine.Instance.Notice += OnNotice;
-            FormClosed += (s, e) => { _live.Dispose(); if (Engine.Instance != null) Engine.Instance.Notice -= OnNotice; if (Current == this) Current = null; };
+            if (Engine.Instance != null) { Engine.Instance.Notice += OnNotice; Engine.Instance.HelpChanged += OnHelp; }
+            Activated += (s, e) => Rewind.OwnWindow(true); Deactivate += (s, e) => Rewind.OwnWindow(false); VisibleChanged += (s, e) => { if (!Visible) Rewind.OwnWindow(false); };
+            FormClosed += (s, e) => { _live.Dispose(); Rewind.OwnWindow(false); CloseHelp(); if (Engine.Instance != null) { Engine.Instance.Notice -= OnNotice; Engine.Instance.HelpChanged -= OnHelp; } if (Current == this) Current = null; };
         }
 
-        void OnNotice(string msg) { try { if (!Visible && _tray != null) _tray.ShowBalloonTip(2500, "GripOn", msg, ToolTipIcon.Info); } catch { } }
+        void OnNotice(string msg) { try { BeginInvoke(new Action(() => { if (!Visible && _tray != null) _tray.ShowBalloonTip(2500, "GripOn", msg, ToolTipIcon.Info); })); } catch (InvalidOperationException) { } }
 
         public static void Demo() { _demo = true; }
 
@@ -45,6 +50,8 @@ namespace ControlNow
             var m = new ContextMenuStrip();
             m.Items.Add(I18n.T("열기"), null, (s, e) => ShowMain());
             m.Items.Add(I18n.T("켜기 · 끄기"), null, (s, e) => Engine.Instance?.Toggle());
+            m.Items.Add(I18n.T("배치 보기"), null, (s, e) => ShowHelp(8000));
+            m.Items.Add(I18n.T("누르고 있는 것 모두 떼기"), null, (s, e) => Engine.Instance?.ReleaseAll());
             m.Items.Add(I18n.T("끝내기"), null, (s, e) => { _exit = true; _tray.Visible = false; foreach (Form f in Application.OpenForms.Cast<Form>().ToList()) f.Close(); });
             _tray.ContextMenuStrip = m;
             _tray.DoubleClick += (s, e) => ShowMain();
@@ -99,7 +106,7 @@ namespace ControlNow
         // ── 상태 ──
         Action _liveAction;
         void LiveTick(object s, EventArgs e) => _liveAction?.Invoke();
-        protected override void OnLeavePage(string key) { if (key == "home") _live.Stop(); base.OnLeavePage(key); }
+        protected override void OnLeavePage(string key) { if (key == "home") _live.Stop(); if (!_staying) StopPractice(false); base.OnLeavePage(key); }
 
         void BuildHome(FlowLayoutPanel f)
         {
@@ -123,7 +130,8 @@ namespace ControlNow
                 conn.Text = eng.Connected == 0 ? I18n.T("연결된 컨트롤러가 없습니다") : I18n.F("{0}개 연결됨 · 배터리 {1}", eng.Connected, Program.BatteryText(s.Battery))
                     + (eng.PausedBy.Length > 0 ? "   ·   " + I18n.F("게임 중이라 멈춤 ({0})", eng.PausedBy) : !eng.Enabled ? "   ·   " + I18n.T("꺼짐") : "")
                     + (Engine.ActiveProfile.Length > 0 ? "   ·   " + I18n.F("프로필: {0}", Engine.ActiveProfile) : "")
-                    + (eng.Precision ? "   ·   " + I18n.T("정밀 모드") : "");
+                    + (eng.Precision ? "   ·   " + I18n.T("정밀 모드") : "") + (eng.LayerNow.Length > 0 ? "   ·   " + I18n.F("층: {0}", eng.LayerNow) : "")
+                    + (eng.LatchedText.Length > 0 ? "   ·   " + I18n.F("눌러 둠: {0}", eng.LatchedText) : "");
                 var names = string.Join(" · ", Engine.Buttons.Where(b => (s.Buttons & b) != 0).Select(b => b.ToString()));
                 live.Text = (names.Length > 0 ? names : "—") + $"   L({s.LX:0.00}, {s.LY:0.00})  R({s.RX:0.00}, {s.RY:0.00})  LT {s.LT:0.00}  RT {s.RT:0.00}";
                 if (on.Checked != eng.Enabled) on.Checked = eng.Enabled;
@@ -139,10 +147,13 @@ namespace ControlNow
             Row(g, "프로그램 이름", L.Stack(games, L.Text("쉼표로 구분 (예: eldenring, RocketLeague). 전체 화면이 아닌 게임을 넣으세요. 브라우저 · 동영상 전체 화면은 멈추지 않습니다.", true)));
             f.Controls.Add(g);
 
-            var q = new TCard("기본 배치");
-            Full(q, L.Text("왼쪽 스틱 = 마우스 · 오른쪽 스틱 = 스크롤 · A = 클릭 · B = 오른쪽 클릭 · X = 지우기 · Y = 화상 키보드 · 방향 = 방향키 · LB/RB = 뒤로/앞으로 · LT/RT = 볼륨 · Back = 작업 보기 · Start = Win 키 · RS = Enter", true, 900));
+            var q = new TCard("지금 배치");
+            var now = Plan.Read(_demo ? "" : Engine.ActiveProfile);
+            Full(q, L.Text(string.Join(" · ", Engine.Buttons.Where(b => now.Act[b] != "none").Select(b => b + " = " + ControlNow.Actions.Short(now.Act[b]))), true, 900));
             var btn = new TButton("버튼 바꾸기", BtnKind.Normal, ""); btn.Click += (s, e) => ShowPage("buttons");
-            Full(q, L.Row(btn));
+            var see = new TButton("화면 위에 띄워 보기", BtnKind.Normal, ""); see.Click += (s, e) => { if (!_demo) ShowHelp(8000); };
+            var rel = new TButton("누르고 있는 것 모두 떼기", BtnKind.Normal, ""); rel.Click += (s, e) => { if (!_demo) eng?.ReleaseAll(); };
+            Full(q, L.Row(btn, see, rel));
             f.Controls.Add(q);
         }
 
@@ -150,7 +161,7 @@ namespace ControlNow
         static string _editProfile = "";   // 버튼 탭에서 고치는 배치 ("" = 기본 배치)
 
         /// <summary>동작 고르기: 종류 콤보 + 값(콤보 · 입력). 바꿀 때마다 save("종류:값")</summary>
-        static Control ActionPicker(string current, Action<string> save, List<(string id, string label)> deckCache, List<string> macros)
+        static Control ActionPicker(string current, Action<string> save, List<(string id, string label)> deckCache, List<string> macros, bool hints = true)
         {
             var types = ControlNow.Actions.Types;
             ControlNow.Actions.Split(current, out var ty, out var val);
@@ -174,11 +185,13 @@ namespace ControlNow
                 else if (tt.type != "none" && tt.type != "control")
                 {
                     var box = new TInput(280) { Text = cur ?? "" };
-                    box.Box.TextChanged += (s, e) => Save(tt.type + ":" + box.Text.Trim());
-                    holder.Controls.Add(box);
+                    var odd = L.Text("알 수 없는 키", true); odd.ForeColor = T.Cur.Warn;
+                    void Look() => odd.Visible = tt.type == "key" && box.Text.Trim().Length > 0 && Keys_.Combo(box.Text) == null;
+                    box.Box.TextChanged += (s, e) => { Save(tt.type + ":" + box.Text.Trim()); Look(); };
+                    holder.Controls.Add(box); if (tt.type == "key") { holder.Controls.Add(odd); Look(); }
                 }
                 else if (cur == null) Save(tt.type == "control" ? "control:toggle" : "none");
-                if (!string.IsNullOrEmpty(tt.hint)) holder.Controls.Add(L.Text(tt.hint, true, 360));
+                if (hints && !string.IsNullOrEmpty(tt.hint)) holder.Controls.Add(L.Text(tt.hint, true, 360));
             }
             type.SelectedIndexChanged += (s, e) => BuildValue(null);
             BuildValue(val);
@@ -256,12 +269,14 @@ namespace ControlNow
                 Row(lc, PadName(p), ActionPicker(Engine.HasLong(curLong) ? curLong : "none", a => Engine.SetLongBinding(prof, pad, a), deckCache, macros));
             }
             f.Controls.Add(lc);
+            f.Controls.Add(WayCard(prof));
+            f.Controls.Add(FileCard(prof));
 
             var reset = new TButton("모두 기본값으로", BtnKind.Normal, "");
             reset.Click += (s, e) =>
             {
                 if (!Dialogs.Confirm(this, prof.Length == 0 ? "모든 버튼을 기본 배치로 되돌릴까요?" : I18n.F("'{0}' 프로필의 버튼을 모두 기본 배치와 같게 되돌릴까요?", prof), "되돌리기")) return;
-                if (!_demo) foreach (var p in Engine.Buttons) { Kit.Set(prof.Length == 0 ? "bind." + p : "p." + prof + ".bind." + p, null); Kit.Set(prof.Length == 0 ? "long." + p : "p." + prof + ".long." + p, null); }
+                if (!_demo) { foreach (var p in Engine.Buttons) foreach (var k in new[] { "bind.", "long.", "way." }) { var key = (prof.Length == 0 ? "" : "p." + prof + ".") + k + p; if (Kit.GetRaw(key) != null) Kit.Set(key, null); } Lay.Dirty = true; }
                 RefreshPage();
             };
             var rc = new TCard(null); Full(rc, L.Row(reset)); f.Controls.Add(rc);
@@ -324,12 +339,13 @@ namespace ControlNow
             ta.ValueChanged += (s, e) => { if (!_demo) Engine.TriggerAt = ta.Value / 100.0; };
             Row(tc, "누름으로 볼 깊이", ta);
             f.Controls.Add(tc);
+            if (_demo || Labs.On(Labs.StickCheck)) f.Controls.Add(MeterCard());
         }
 
         // ── 매크로 ──
         void BuildMacros(FlowLayoutPanel f)
         {
-            Header(f, "매크로", "버튼 한 번에 여러 입력을. 한 줄에 하나: key ctrl+c · down shift · up shift · text 글자 · wait 200 · click left · move 100 0 · wheel -120");
+            Header(f, "매크로", "버튼 한 번에 여러 입력을. 한 줄에 하나: key ctrl+c · down shift · up shift · text 글자 · wait 200 · click left · move 100 0 · wheel -120. 반복은 key right x5, 끌기는 press left · release left. 누른 것은 매크로가 끝나면 모두 뗍니다.");
             foreach (var kv in Macros.All.ToList())
             {
                 var name = kv.Key;
@@ -441,7 +457,9 @@ namespace ControlNow
             Lab(Labs.Gesture, "오른쪽 스틱 튕기기 제스처", "켜면 '스틱 · 트리거'에서 오른쪽 스틱 역할로 '튕기기 제스처'를 고를 수 있습니다. 스틱을 끝까지 튕기면 그 방향의 동작을 한 번 합니다 (아래에서 정함). 끄면 스크롤로 돌아갑니다.", null, RefreshPage);
             Lab(Labs.ClickRumble, "누를 때 진동", "버튼 동작이 실행될 때마다 컨트롤러가 짧게 떨려 눌렸음을 알려 줍니다. 배터리를 조금 더 씁니다.");
             Lab(Labs.Wrap, "화면 끝 넘기기", "스틱 마우스로 커서를 화면 끝까지 밀면 반대쪽 끝으로 넘어갑니다 (여러 모니터는 전체를 한 화면으로 봄). 일부 게임 · 원격 데스크톱에서는 이상하게 움직일 수 있습니다.");
-            Lab(Labs.FastPoll, "빠른 입력 읽기", "컨트롤러를 약 4 ms 마다 읽어(기본은 약 16 ms) 누른 뒤 반응까지의 지연을 줄입니다. 이 앱 안의 고해상도 타이머만 쓰고 시스템 전체 타이머는 바꾸지 않지만, CPU · 배터리를 조금 더 씁니다.");
+            Lab(Labs.FastPoll, "빠른 입력 읽기", "컨트롤러를 약 4 ms 마다 읽어(기본은 약 8 ms) 누른 뒤 반응까지의 지연을 줄입니다. 이 앱 안의 고해상도 타이머만 쓰고 시스템 전체 타이머는 바꾸지 않지만, CPU · 배터리를 조금 더 씁니다.");
+            Lab(Labs.Signals, "진동 신호", "화면을 보지 않아도 알 수 있게 짧게 떨립니다: 층이 켜지면 한 번, 앱별 프로필이 바뀌면 두 번, 매크로가 끝나면 길게. 컨트롤러마다 세기가 달라 못 느낄 수 있습니다.");
+            Lab(Labs.StickCheck, "스틱 재기", "'스틱 · 트리거'에서 스틱의 쏠림과 떨림을 재고 알맞은 데드존을 권합니다. 연결 방식에 따라 작은 떨림은 보이지 않을 수 있습니다.");
             f.Controls.Add(c);
 
             // 🧪 시스템 튜닝: Windows 설정을 바꿈 → 켤 때 경고, 원래 값 백업, 끄면 정확히 되돌림
